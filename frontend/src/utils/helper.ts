@@ -421,6 +421,13 @@ export const getKernelAssetFileName = (version: string) => {
   return `sing-box-${version}-${os}-${arch}${suffix}`
 }
 
+export const getCronetLibFileName = () => {
+  const envStore = useEnvStore()
+  const { os } = envStore.env
+  // macOS builds link cronet statically; no external library is shipped
+  return { windows: 'libcronet.dll', linux: 'libcronet.so', darwin: '' }[os]
+}
+
 export const processMagicVariables = (str: string) => {
   const { env } = useEnvStore()
   let result = str
