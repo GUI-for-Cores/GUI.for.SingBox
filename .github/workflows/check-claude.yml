@@ -1,0 +1,68 @@
+name: Check Claude attribution
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Reject Claude attribution
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          is_claude() {
+            printf '%s' "$1" | grep -qiE 'anthropic\.com|(^|[^[:alnum:]-])claude(-?code|[[:space:]]*\[bot\])?([^[:alnum:]-]|$)'
+          }
+
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || ! git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
+          fi
+
+          failed=0
+          while IFS= read -r sha; do
+            [ -z "$sha" ] && continue
+            an=$(git log -1 --format='%an' "$sha")
+            ae=$(git log -1 --format='%ae' "$sha")
+            cn=$(git log -1 --format='%cn' "$sha")
+            ce=$(git log -1 --format='%ce' "$sha")
+            matches=
+
+            if is_claude "$an" || is_claude "$ae"; then
+              matches="${matches}  Author: ${an} <${ae}>"$'\n'
+            fi
+            if is_claude "$cn" || is_claude "$ce"; then
+              matches="${matches}  Committer: ${cn} <${ce}>"$'\n'
+            fi
+
+            while IFS= read -r line; do
+              [ -z "$line" ] && continue
+              key="${line%%:*}"
+              val="${line#*:}"
+              val="${val#"${val%%[![:space:]]*}"}"
+              printf '%s' "$key" | grep -qiE -- '-by$' || continue
+              if is_claude "$val"; then
+                matches="${matches}  ${line}"$'\n'
+              fi
+            done < <(git log -1 --format='%(trailers:unfold)' "$sha")
+
+            if [ -n "$matches" ]; then
+              failed=1
+              printf '%s\n%s' "$sha" "$matches"
+            fi
+          done < <(git rev-list --reverse "${BASE_SHA}..${HEAD_SHA}")
+
+          if [ "$failed" -ne 0 ]; then
+            echo "Error: Claude attribution is not allowed in pull request commits."
+            exit 1
+          fi
