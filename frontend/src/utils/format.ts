@@ -12,13 +12,24 @@ export function formatBytes(bytes: number, decimals: number = 1): string {
   return `${formattedValue} ${sizes[i]}`
 }
 
-export function formatRelativeTime(d: string | number) {
-  const formatter = new Intl.RelativeTimeFormat(i18n.global.locale.value, { numeric: 'auto' })
-  const date = new Date(d)
-  const now = Date.now()
-  const diffMs = date.getTime() - now
+const relativeTimeFormatters = new Map<string, Intl.RelativeTimeFormat>()
 
-  const isSameDay = formatDate(d, 'YYYY-MM-DD') === formatDate(now, 'YYYY-MM-DD')
+export function formatRelativeTime(d: string | number) {
+  const locale = i18n.global.locale.value
+  let formatter = relativeTimeFormatters.get(locale)
+  if (!formatter) {
+    formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+    relativeTimeFormatters.set(locale, formatter)
+  }
+
+  const date = new Date(d)
+  const now = new Date()
+  const diffMs = date.getTime() - now.getTime()
+
+  const isSameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
 
   // now
   if (diffMs === 0) return formatter.format(0, 'second')
