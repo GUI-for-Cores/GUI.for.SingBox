@@ -1,23 +1,23 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="T extends string | number | boolean">
 import { useI18n } from 'vue-i18n'
 
 interface Props {
-  options?: { label: string; value: string | number | boolean }[]
+  options?: readonly { label: string; value: NoInfer<T> }[]
   size?: 'default' | 'small'
 }
 
-const model = defineModel<string | number | boolean>()
+const model = defineModel<T>({ required: true })
 
 withDefaults(defineProps<Props>(), {
   options: () => [],
   size: 'default',
 })
 
-const emits = defineEmits(['change'])
+const emits = defineEmits<{ change: [value: T, oldValue: T] }>()
 
 const { t } = useI18n()
 
-const handleSelect = (val: string | number | boolean) => {
+const handleSelect = (val: T) => {
   const oldValue = model.value
   if (oldValue === val) {
     return

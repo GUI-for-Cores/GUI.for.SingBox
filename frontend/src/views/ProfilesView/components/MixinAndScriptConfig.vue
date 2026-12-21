@@ -21,12 +21,12 @@ const tabItems = [
 const MixinPriorityOptions = [
   { label: 'profile.mixinSettings.mixin', value: 'mixin' },
   { label: 'profile.mixinSettings.gui', value: 'gui' },
-]
+] as const
 
 const MixinFormatOptions = [
   { label: 'JSON', value: 'json' },
   { label: 'YAML', value: 'yaml' },
-]
+] as const
 
 const onFormatChange = (val: 'json' | 'yaml', old: 'json' | 'yaml') => {
   try {

@@ -45,7 +45,7 @@ watch(
       :is="action.component"
       v-for="action in computedActions"
       :key="action.id"
-      v-memo="action.id"
+      v-memo="[action.id]"
       v-bind="resolveDynamicField(action.componentProps)"
     >
       <template

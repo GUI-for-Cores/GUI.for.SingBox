@@ -235,7 +235,7 @@ export const RuleActionOptions = [
   { label: 'kernel.route.rules.action.hijack-dns', value: RuleAction.HijackDNS },
   { label: 'kernel.route.rules.action.sniff', value: RuleAction.Sniff },
   { label: 'kernel.route.rules.action.resolve', value: RuleAction.Resolve },
-]
+] as const
 
 export const RuleActionRejectOptions = [
   { label: 'kernel.route.rules.action.rejectDefault', value: RuleActionReject.Default },
@@ -263,7 +263,7 @@ export const DnsRuleActionOptions = [
   { label: 'kernel.route.rules.action.reject', value: RuleAction.Reject },
   { label: 'kernel.route.rules.action.route-options', value: RuleAction.RouteOptions },
   { label: 'kernel.route.rules.action.predefined', value: RuleAction.Predefined },
-]
+] as const
 
 export const DnsRuleActionRejectOptions = [
   { label: 'kernel.route.rules.action.rejectDefault', value: RuleActionReject.Default },

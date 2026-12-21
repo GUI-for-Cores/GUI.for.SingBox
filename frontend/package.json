@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "run-p type-check \"build-only {@}\" --",
     "build-only": "vite build",
-    "type-check": "vue-tsc --build",
+    "type-check": "tsc --build --runExternalCode",
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
@@ -43,6 +43,7 @@
     "@types/node": "26.6.12",
     "@types/prismjs": "^1.26.6",
     "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/content-mapper": "4.0.0-alpha.15",
     "@vue/eslint-config-typescript": "^14.9.0",
     "@vue/tsconfig": "^0.9.1",
     "eslint": "^10.17.0",
@@ -53,8 +54,7 @@
     "npm-run-all2": "^9.1.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
-    "typescript": "6.0.3",
-    "vite": "8.4.4",
-    "vue-tsc": "^3.4.3"
+    "typescript": "7.1.2",
+    "vite": "8.4.4"
   }
 }

@@ -27,7 +27,7 @@ const handleClose = () => {
 <template>
   <div
     v-if="show"
-    :class="['color-' + color, 'size-' + size, { 'border-0': !bordered }]"
+    :class="['color-' + color, 'size-' + size, { borderless: !bordered }]"
     class="gui-tag px-8 mx-4 rounded-6 inline-block text-12 whitespace-nowrap inline-flex items-center"
   >
     <slot></slot>
@@ -88,6 +88,10 @@ const handleClose = () => {
   color: #531dab;
   background-color: #f9f0ff;
   border: 1px solid #531dab;
+}
+
+.gui-tag.borderless {
+  border: none;
 }
 
 .size-small {
