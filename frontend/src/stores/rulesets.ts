@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { parse } from 'yaml'
 
-import { ReadFile, WriteFile, CopyFile, Download, HttpGet } from '@/bridge'
+import { ReadFile, WriteFile, CopyFile, MoveFile, RemoveFile, Download, HttpGet } from '@/bridge'
 import { RulesetHubFilePath, RulesetsFilePath } from '@/constant/app'
 import { EmptyRuleSet } from '@/constant/kernel'
 import { RulesetFormat } from '@/enums/kernel'
@@ -122,10 +122,23 @@ export const useRulesetsStore = defineStore('rulesets', () => {
     }
 
     if (r.format === RulesetFormat.Binary) {
-      if (r.type === 'File' && r.url !== r.path) {
-        await CopyFile(r.url, r.path)
-      } else if (r.type === 'Http') {
-        await Download(r.url, r.path)
+      if ((r.type === 'File' && r.url !== r.path) || r.type === 'Http') {
+        const tmpPath = r.path + '.tmp'
+        try {
+          if (r.type === 'Http') {
+            await Download(r.url, tmpPath)
+          } else {
+            await CopyFile(r.url, tmpPath)
+          }
+          // .srs files start with "SRS"
+          const head = await ReadFile(tmpPath, { Mode: 'Binary', Range: 'bytes=0-2' })
+          if (head !== 'U1JT') {
+            throw 'Not a valid ruleset data'
+          }
+          await MoveFile(tmpPath, r.path)
+        } finally {
+          await ignoredError(RemoveFile, tmpPath)
+        }
       }
     }
 
