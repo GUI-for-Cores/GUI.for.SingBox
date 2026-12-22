@@ -99,6 +99,17 @@ const toggleExpanded = (group: string) => {
     expandedSet.value.delete(group)
   } else {
     expandedSet.value.add(group)
+    const _group = kernelApiStore.proxies[group]
+    if (
+      _group?.all?.length &&
+      !isLoading(group) &&
+      _group.all.every((proxy) => {
+        const history = kernelApiStore.proxies[proxy]?.history || []
+        return (history[history.length - 1]?.delay || 0) === 0
+      })
+    ) {
+      handleGroupDelay(group)
+    }
   }
 }
 
