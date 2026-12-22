@@ -282,6 +282,10 @@ func (a *App) Download(method string, url string, path string, headers map[strin
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return HTTPResult{false, resp.StatusCode, resp.Header, fmt.Sprintf("HTTP %d %s", resp.StatusCode, http.StatusText(resp.StatusCode))}
+	}
+
 	path = resolvePath(path)
 
 	err = os.MkdirAll(filepath.Dir(path), os.ModePerm)
@@ -289,10 +293,23 @@ func (a *App) Download(method string, url string, path string, headers map[strin
 		return HTTPResult{false, 500, nil, err.Error()}
 	}
 
-	file, err := os.Create(path)
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
 		return HTTPResult{false, 500, nil, err.Error()}
 	}
+	tmpPath := file.Name()
+	renamed := false
+	defer func() {
+		if !renamed {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	mode := os.FileMode(0o644)
+	if info, err := os.Stat(path); err == nil {
+		mode = info.Mode().Perm()
+	}
+	_ = file.Chmod(mode)
 
 	reader := wrapWithProgress(resp.Body, resp.ContentLength, event, a)
 	writer := io.Writer(file)
@@ -303,7 +320,7 @@ func (a *App) Download(method string, url string, path string, headers map[strin
 		writer = io.MultiWriter(file, hash)
 	}
 
-	_, err = io.Copy(writer, reader)
+	written, err := io.Copy(writer, reader)
 	if err != nil {
 		file.Close()
 		return HTTPResult{false, 500, nil, err.Error()}
@@ -312,13 +329,21 @@ func (a *App) Download(method string, url string, path string, headers map[strin
 		return HTTPResult{false, 500, nil, err.Error()}
 	}
 
+	if resp.ContentLength > 0 && written != resp.ContentLength {
+		return HTTPResult{false, 500, nil, fmt.Sprintf("incomplete download: %s, expected %d bytes, got %d", filepath.Base(path), resp.ContentLength, written)}
+	}
+
 	if options.Sha256 != "" {
 		actual := fmt.Sprintf("%x", hash.Sum(nil))
 		if actual != options.Sha256 {
-			_ = os.Remove(path)
 			return HTTPResult{false, 500, nil, fmt.Sprintf("SHA256 mismatch: %s, expected %s, got %s", filepath.Base(path), options.Sha256, actual)}
 		}
 	}
+
+	if err := os.Rename(tmpPath, path); err != nil {
+		return HTTPResult{false, 500, nil, err.Error()}
+	}
+	renamed = true
 
 	return HTTPResult{true, resp.StatusCode, resp.Header, "Success"}
 }
