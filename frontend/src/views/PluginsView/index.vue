@@ -347,7 +347,6 @@ const onSortUpdate = debounce(pluginsStore.savePlugins, 1000)
           v-if="p.triggers.length > 2"
           v-tips="p.triggers.map((v) => t('plugin.' + v)).join('、')"
           size="small"
-          color="cyan"
         >
           ...
         </Tag>
