@@ -35,7 +35,7 @@ func (a *App) Requests(method string, url string, headers map[string]string, bod
 
 	req, err := http.NewRequestWithContext(ctx, method, url, strings.NewReader(body))
 	if err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 
 	req.Header = requestHeaders(headers)
@@ -56,9 +56,14 @@ func (a *App) Requests(method string, url string, headers map[string]string, bod
 		headerTimeout.Stop()
 	}
 	if err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 	defer resp.Body.Close()
+
+	finalURL := ""
+	if resp != nil && resp.Request != nil && resp.Request.URL != nil {
+		finalURL = resp.Request.URL.String()
+	}
 
 	if options.Stream != "" && strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
 		runtime.EventsEmit(a.Ctx, options.Stream, map[string]any{
@@ -150,12 +155,12 @@ func (a *App) Requests(method string, url string, headers map[string]string, bod
 				"type":  "error",
 				"error": err.Error(),
 			})
-			return HTTPResult{false, resp.StatusCode, resp.Header, err.Error()}
+			return HTTPResult{false, resp.StatusCode, resp.Header, err.Error(), finalURL}
 		}
 
 		dispatch()
 		runtime.EventsEmit(a.Ctx, options.Stream, map[string]any{"type": "done"})
-		return HTTPResult{true, resp.StatusCode, resp.Header, ""}
+		return HTTPResult{true, resp.StatusCode, resp.Header, "", finalURL}
 	}
 
 	var bodyTimeout *time.Timer
@@ -166,14 +171,14 @@ func (a *App) Requests(method string, url string, headers map[string]string, bod
 
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 
 	if options.Mode == Binary {
-		return HTTPResult{true, resp.StatusCode, resp.Header, base64.StdEncoding.EncodeToString(b)}
+		return HTTPResult{true, resp.StatusCode, resp.Header, base64.StdEncoding.EncodeToString(b), finalURL}
 	}
 
-	return HTTPResult{true, resp.StatusCode, resp.Header, string(b)}
+	return HTTPResult{true, resp.StatusCode, resp.Header, string(b), finalURL}
 }
 
 func (a *App) TcpPing(address string, options NetOptions) FlagResult {
@@ -268,7 +273,7 @@ func (a *App) Download(method string, url string, path string, headers map[strin
 
 	req, err := http.NewRequestWithContext(ctx, method, url, nil)
 	if err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 
 	req.Header = requestHeaders(headers)
@@ -283,24 +288,29 @@ func (a *App) Download(method string, url string, path string, headers map[strin
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 	defer resp.Body.Close()
 
+	finalURL := ""
+	if resp != nil && resp.Request != nil && resp.Request.URL != nil {
+		finalURL = resp.Request.URL.String()
+	}
+
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return HTTPResult{false, resp.StatusCode, resp.Header, fmt.Sprintf("HTTP %d %s", resp.StatusCode, http.StatusText(resp.StatusCode))}
+		return HTTPResult{false, resp.StatusCode, resp.Header, fmt.Sprintf("HTTP %d %s", resp.StatusCode, http.StatusText(resp.StatusCode)), finalURL}
 	}
 
 	path = resolvePath(path)
 
 	err = os.MkdirAll(filepath.Dir(path), os.ModePerm)
 	if err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 
 	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 	tmpPath := file.Name()
 	renamed := false
@@ -328,29 +338,29 @@ func (a *App) Download(method string, url string, path string, headers map[strin
 	written, err := io.Copy(writer, reader)
 	if err != nil {
 		file.Close()
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 	if err := file.Close(); err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 
 	if resp.ContentLength > 0 && written != resp.ContentLength {
-		return HTTPResult{false, 500, nil, fmt.Sprintf("incomplete download: %s, expected %d bytes, got %d", filepath.Base(path), resp.ContentLength, written)}
+		return HTTPResult{false, 500, nil, fmt.Sprintf("incomplete download: %s, expected %d bytes, got %d", filepath.Base(path), resp.ContentLength, written), finalURL}
 	}
 
 	if options.Sha256 != "" {
 		actual := fmt.Sprintf("%x", hash.Sum(nil))
 		if actual != options.Sha256 {
-			return HTTPResult{false, 500, nil, fmt.Sprintf("SHA256 mismatch: %s, expected %s, got %s", filepath.Base(path), options.Sha256, actual)}
+			return HTTPResult{false, 500, nil, fmt.Sprintf("SHA256 mismatch: %s, expected %s, got %s", filepath.Base(path), options.Sha256, actual), finalURL}
 		}
 	}
 
 	if err := os.Rename(tmpPath, path); err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 	renamed = true
 
-	return HTTPResult{true, resp.StatusCode, resp.Header, "Success"}
+	return HTTPResult{true, resp.StatusCode, resp.Header, "Success", finalURL}
 }
 
 func (a *App) Upload(method string, url string, path string, headers map[string]string, event string, options RequestOptions) HTTPResult {
@@ -360,13 +370,13 @@ func (a *App) Upload(method string, url string, path string, headers map[string]
 
 	file, err := os.Open(path)
 	if err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 
 	fileStat, err := file.Stat()
 	if err != nil {
 		file.Close()
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 
 	bodyReader, bodyWriter := io.Pipe()
@@ -406,7 +416,7 @@ func (a *App) Upload(method string, url string, path string, headers map[string]
 	if err != nil {
 		_ = bodyReader.CloseWithError(err)
 		<-copyErr
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 
 	req.Header = requestHeaders(headers)
@@ -416,20 +426,25 @@ func (a *App) Upload(method string, url string, path string, headers map[string]
 	if err != nil {
 		_ = bodyReader.CloseWithError(err)
 		<-copyErr
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 	defer resp.Body.Close()
 
+	finalURL := ""
+	if resp != nil && resp.Request != nil && resp.Request.URL != nil {
+		finalURL = resp.Request.URL.String()
+	}
+
 	if err := <-copyErr; err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return HTTPResult{false, 500, nil, err.Error()}
+		return HTTPResult{false, 500, nil, err.Error(), ""}
 	}
 
-	return HTTPResult{true, resp.StatusCode, resp.Header, string(b)}
+	return HTTPResult{true, resp.StatusCode, resp.Header, string(b), finalURL}
 }
 
 func (wt *WriteTracker) Write(p []byte) (n int, err error) {

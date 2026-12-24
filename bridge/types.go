@@ -89,6 +89,7 @@ type HTTPResult struct {
 	Status  int         `json:"status"`
 	Headers http.Header `json:"headers"`
 	Body    string      `json:"body"`
+	URL     string      `json:"url"`
 }
 
 type AppConfig struct {

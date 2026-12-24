@@ -39,6 +39,7 @@ export namespace bridge {
 	    status: number;
 	    headers: Record<string, Array<string>>;
 	    body: string;
+	    url: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new HTTPResult(source);
@@ -50,6 +51,7 @@ export namespace bridge {
 	        this.status = source["status"];
 	        this.headers = source["headers"];
 	        this.body = source["body"];
+	        this.url = source["url"];
 	    }
 	}
 	export class IOOptions {

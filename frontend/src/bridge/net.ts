@@ -55,6 +55,7 @@ interface Response<T = any> {
   status: number
   headers: Record<string, string | string[]>
   body: T
+  url: string
 }
 
 const mergeNetOptions = (options: NetOptions = {}): Required<NetOptions> => ({
@@ -119,6 +120,7 @@ const transformResponse = <T = any>(
   status: Response['status'],
   headers: Record<string, string[]>,
   body: Response['body'],
+  url: Response['url'],
   transformBody = true,
 ) => {
   const transformedHeaders = transformResponseHeaders(headers)
@@ -127,6 +129,7 @@ const transformResponse = <T = any>(
     status,
     headers: transformedHeaders,
     body: transformBody ? transformResponseBody<T>(body, transformedHeaders) : (body as T),
+    url,
   }
 }
 
@@ -161,6 +164,7 @@ const requestWithProgress = (fnName: 'Download' | 'Upload') => {
       status,
       headers: respHeaders,
       body: respBody,
+      url: respUrl,
     } = await Bridge[fnName](
       method,
       transformRequestUrl(url),
@@ -176,7 +180,7 @@ const requestWithProgress = (fnName: 'Download' | 'Upload') => {
 
     if (!flag) throw respBody
 
-    return transformResponse(status, respHeaders, respBody, _options.Mode !== 'Binary')
+    return transformResponse(status, respHeaders, respBody, respUrl, _options.Mode !== 'Binary')
   }
 }
 
@@ -194,11 +198,12 @@ const requestWithBody = (method: Extract<App.RequestMethod, 'PUT' | 'POST' | 'PA
       status,
       headers: respHeaders,
       body: respBody,
+      url: respUrl,
     } = await Bridge.Requests(method, transformRequestUrl(url), _headers, _body, _options)
 
     if (!flag) throw respBody
 
-    return transformResponse<T>(status, respHeaders, respBody, _options.Mode !== 'Binary')
+    return transformResponse<T>(status, respHeaders, respBody, respUrl, _options.Mode !== 'Binary')
   }
 }
 
@@ -215,11 +220,12 @@ const requestWithoutBody = (methd: Extract<App.RequestMethod, 'GET' | 'HEAD' | '
       status,
       headers: respHeaders,
       body,
+      url: respUrl,
     } = await Bridge.Requests(methd, transformRequestUrl(url), _headers, '', _options)
 
     if (!flag) throw body
 
-    return transformResponse<T>(status, respHeaders, body, _options.Mode !== 'Binary')
+    return transformResponse<T>(status, respHeaders, body, respUrl, _options.Mode !== 'Binary')
   }
 }
 
@@ -251,6 +257,7 @@ export const Requests = async <T = any>(options: RequestWithAutoTransform) => {
     status,
     headers: respHeaders,
     body: respBody,
+    url: respUrl,
   } = await Bridge.Requests(
     method.toUpperCase(),
     transformRequestUrl(url),
@@ -263,7 +270,7 @@ export const Requests = async <T = any>(options: RequestWithAutoTransform) => {
 
   const transformBody = (options.autoTransformBody ?? true) && finalReqOpts.Mode !== 'Binary'
 
-  return transformResponse<T>(status, respHeaders, respBody, transformBody)
+  return transformResponse<T>(status, respHeaders, respBody, respUrl, transformBody)
 }
 
 export const Upload = requestWithProgress('Upload')
