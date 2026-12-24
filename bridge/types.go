@@ -41,6 +41,7 @@ type RequestOptions struct {
 	FileField string
 	Sha256    string
 	Stream    string
+	Mode      string // Binary / Text
 }
 
 type ExecOptions struct {

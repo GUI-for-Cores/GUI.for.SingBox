@@ -47,6 +47,7 @@ interface Request {
     FileField?: string
     Sha256?: string
     Stream?: string
+    Mode?: 'Binary' | 'Text'
   }
 }
 
@@ -72,6 +73,7 @@ const mergeRequestOptions = async (options: Request['options']) => {
     FileField: 'file',
     Sha256: '',
     Stream: '',
+    Mode: 'Text',
     ...options,
   }
   return mergedReqOpts
@@ -117,11 +119,15 @@ const transformResponse = <T = any>(
   status: Response['status'],
   headers: Record<string, string[]>,
   body: Response['body'],
+  transformBody = true,
 ) => {
   const transformedHeaders = transformResponseHeaders(headers)
-  const transformedBody = transformResponseBody<T>(body, transformedHeaders)
 
-  return { status, headers: transformedHeaders, body: transformedBody }
+  return {
+    status,
+    headers: transformedHeaders,
+    body: transformBody ? transformResponseBody<T>(body, transformedHeaders) : (body as T),
+  }
 }
 
 interface RequestWithProgressOptions {
@@ -170,7 +176,7 @@ const requestWithProgress = (fnName: 'Download' | 'Upload') => {
 
     if (!flag) throw respBody
 
-    return transformResponse(status, respHeaders, respBody)
+    return transformResponse(status, respHeaders, respBody, _options.Mode !== 'Binary')
   }
 }
 
@@ -192,7 +198,7 @@ const requestWithBody = (method: Extract<App.RequestMethod, 'PUT' | 'POST' | 'PA
 
     if (!flag) throw respBody
 
-    return transformResponse<T>(status, respHeaders, respBody)
+    return transformResponse<T>(status, respHeaders, respBody, _options.Mode !== 'Binary')
   }
 }
 
@@ -213,7 +219,7 @@ const requestWithoutBody = (methd: Extract<App.RequestMethod, 'GET' | 'HEAD' | '
 
     if (!flag) throw body
 
-    return transformResponse<T>(status, respHeaders, body)
+    return transformResponse<T>(status, respHeaders, body, _options.Mode !== 'Binary')
   }
 }
 
@@ -255,14 +261,9 @@ export const Requests = async <T = any>(options: RequestWithAutoTransform) => {
 
   if (!flag) throw respBody
 
-  const transformedHeaders = transformResponseHeaders(respHeaders)
-  const transformBody = options.autoTransformBody ?? true
+  const transformBody = (options.autoTransformBody ?? true) && finalReqOpts.Mode !== 'Binary'
 
-  return {
-    status,
-    headers: transformedHeaders,
-    body: transformBody ? transformResponseBody<T>(respBody, transformedHeaders) : (respBody as T),
-  }
+  return transformResponse<T>(status, respHeaders, respBody, transformBody)
 }
 
 export const Upload = requestWithProgress('Upload')

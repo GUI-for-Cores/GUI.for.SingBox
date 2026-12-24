@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
 	"hash"
 	"io"
@@ -166,6 +167,10 @@ func (a *App) Requests(method string, url string, headers map[string]string, bod
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return HTTPResult{false, 500, nil, err.Error()}
+	}
+
+	if options.Mode == Binary {
+		return HTTPResult{true, resp.StatusCode, resp.Header, base64.StdEncoding.EncodeToString(b)}
 	}
 
 	return HTTPResult{true, resp.StatusCode, resp.Header, string(b)}

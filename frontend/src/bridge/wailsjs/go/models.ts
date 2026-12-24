@@ -133,6 +133,7 @@ export namespace bridge {
 	    FileField: string;
 	    Sha256: string;
 	    Stream: string;
+	    Mode: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new RequestOptions(source);
@@ -148,6 +149,7 @@ export namespace bridge {
 	        this.FileField = source["FileField"];
 	        this.Sha256 = source["Sha256"];
 	        this.Stream = source["Stream"];
+	        this.Mode = source["Mode"];
 	    }
 	}
 	export class ServerOptions {
