@@ -28,9 +28,12 @@ type serverEntry struct {
 }
 
 type ResponseData struct {
-	Status  int
-	Headers map[string]string
-	Body    string
+	Status         int
+	Headers        map[string]string
+	Body           string
+	Mode           string
+	RequestHeaders map[string]string
+	Options        RequestOptions
 }
 
 func (a *App) StartServer(address string, serverID string, options ServerOptions) FlagResult {
@@ -183,6 +186,14 @@ func handleHttpRequest(a *App, serverID string) http.HandlerFunc {
 
 		select {
 		case res := <-respChan:
+			switch res.Mode {
+			case "File":
+				serveFileResponse(w, r, res)
+				return
+			case "Proxy":
+				proxyResponse(w, r, res)
+				return
+			}
 			for k, v := range res.Headers {
 				w.Header().Set(k, v)
 			}
@@ -211,6 +222,8 @@ func buildResponse(data []any) ResponseData {
 		if optionsStr, ok := data[3].(string); ok {
 			var ioOptions IOOptions
 			json.Unmarshal([]byte(optionsStr), &ioOptions)
+			json.Unmarshal([]byte(optionsStr), &resp.Options)
+			resp.Mode = ioOptions.Mode
 			if ioOptions.Mode == Binary {
 				decoded, err := base64.StdEncoding.DecodeString(resp.Body)
 				if err != nil {
@@ -221,8 +234,99 @@ func buildResponse(data []any) ResponseData {
 				}
 			}
 		}
+		if len(data) >= 5 {
+			if headers, ok := data[4].(string); ok {
+				json.Unmarshal([]byte(headers), &resp.RequestHeaders)
+			}
+		}
 	}
 	return resp
+}
+
+func serveFileResponse(w http.ResponseWriter, r *http.Request, res ResponseData) {
+	path := resolvePath(res.Body)
+
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+
+	file, err := os.Open(path)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer file.Close()
+
+	for k, v := range res.Headers {
+		w.Header().Set(k, v)
+	}
+
+	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+}
+
+func proxyResponse(w http.ResponseWriter, r *http.Request, res ResponseData) {
+	client, _, _ := withRequestOptionsClient(res.Options)
+	client.Timeout = 0
+
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(ctx, r.Method, res.Body, nil)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	for _, key := range []string{"Range", "If-Range", "If-None-Match", "If-Modified-Since", "Accept", "Accept-Language"} {
+		if values, ok := r.Header[key]; ok {
+			req.Header[key] = values
+		}
+	}
+	for k, v := range res.RequestHeaders {
+		req.Header.Set(k, v)
+	}
+
+	headerTimeout := time.AfterFunc(requestTimeout(res.Options.Timeout), cancel)
+	resp, err := client.Do(req)
+	headerTimeout.Stop()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+
+	for k, values := range resp.Header {
+		switch k {
+		case "Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization", "Te", "Trailer", "Transfer-Encoding", "Upgrade":
+			continue
+		}
+		w.Header()[k] = values
+	}
+	for k, v := range res.Headers {
+		w.Header().Set(k, v)
+	}
+
+	w.WriteHeader(resp.StatusCode)
+
+	rc := http.NewResponseController(w)
+	buf := make([]byte, 32*1024)
+	for {
+		n, err := resp.Body.Read(buf)
+		if n > 0 {
+			if _, werr := w.Write(buf[:n]); werr != nil {
+				break
+			}
+			rc.Flush()
+		}
+		if err != nil {
+			if err != io.EOF {
+				log.Printf("Failed to proxy response: %v", err)
+			}
+			break
+		}
+	}
 }
 
 func handleFileDownload(w http.ResponseWriter, r *http.Request, fs http.Handler, headers map[string]string) {

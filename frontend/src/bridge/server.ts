@@ -1,6 +1,8 @@
 import * as Bridge from '@wails/go/bridge/App'
 import { EventsOn, EventsEmit, EventsOff } from '@wails/runtime/runtime'
 
+import { GetRequestProxy } from '@/utils/helper'
+
 interface Request {
   id: string
   method: string
@@ -37,6 +39,18 @@ type HttpServerHandler = (
       body: Response['body'],
       options: Response['options'],
     ) => void
+    file: (path: string, headers?: Record<string, string>) => void
+    proxy: (
+      url: string,
+      headers?: Record<string, string>,
+      options?: {
+        Proxy?: string
+        Insecure?: boolean
+        Redirect?: boolean
+        Timeout?: number
+        responseHeaders?: Record<string, string>
+      },
+    ) => Promise<void>
   },
 ) => Promise<void>
 
@@ -77,6 +91,28 @@ export const StartServer = async (
         {
           end: (status, headers, body, options = { mode: 'Text' }) => {
             EventsEmit(id, status, JSON.stringify(headers), body, JSON.stringify(options))
+          },
+          file: (path, headers = {}) => {
+            EventsEmit(id, 200, JSON.stringify(headers), path, JSON.stringify({ Mode: 'File' }))
+          },
+          proxy: async (url, headers = {}, options = {}) => {
+            const { responseHeaders = {}, ...rest } = options
+            const _options = {
+              Proxy: await GetRequestProxy(),
+              Insecure: false,
+              Redirect: true,
+              Timeout: 15,
+              ...rest,
+              Mode: 'Proxy',
+            }
+            EventsEmit(
+              id,
+              200,
+              JSON.stringify(responseHeaders),
+              url,
+              JSON.stringify(_options),
+              JSON.stringify(headers),
+            )
           },
         },
       )
