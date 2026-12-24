@@ -162,6 +162,7 @@ const restoreInbounds = (inbounds: Recordable[], InboundsIds: Recordable): App.I
         strict_route: raw.strict_route ?? template.strict_route,
         route_address: raw.route_address ?? template.route_address,
         route_exclude_address: raw.route_exclude_address ?? template.route_exclude_address,
+        loopback_address: raw.loopback_address ?? template.loopback_address,
         endpoint_independent_nat: raw.endpoint_independent_nat ?? template.endpoint_independent_nat,
         stack: raw.stack ?? template.stack,
         dns_mode: raw.dns_mode ?? template.dns_mode,

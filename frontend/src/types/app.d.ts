@@ -443,6 +443,7 @@ declare namespace App {
       strict_route: boolean
       route_address: string[]
       route_exclude_address: string[]
+      loopback_address: string[]
       endpoint_independent_nat: boolean
       stack: TunStack
       dns_mode: TunDnsMode

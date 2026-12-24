@@ -129,6 +129,7 @@ export const DefaultInboundTun = (): NonNullable<App.Inbound['tun']> => ({
   strict_route: true,
   route_address: [],
   route_exclude_address: [],
+  loopback_address: [],
   endpoint_independent_nat: false,
   stack: TunStack.Mixed,
   dns_mode: TunDnsMode.Default,

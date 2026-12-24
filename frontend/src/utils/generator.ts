@@ -133,6 +133,9 @@ const generateInbounds = (inbounds: App.Inbound[]) => {
         route_exclude_address: inbound.tun!.route_exclude_address?.length
           ? inbound.tun!.route_exclude_address
           : undefined,
+        loopback_address: inbound.tun!.loopback_address?.length
+          ? inbound.tun!.loopback_address
+          : undefined,
         // sing-box 1.14.0+
         dns_mode: inbound.tun!.dns_mode || undefined,
       }

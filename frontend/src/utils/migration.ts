@@ -191,6 +191,14 @@ export const migrateProfiles = async (profiles: App.Profile[], save: () => Promi
         inbound.tun.dns_mode = TunDnsMode.Default
         needSync = true
       }
+      if (
+        inbound.type === Inbound.Tun &&
+        inbound.tun &&
+        typeof inbound.tun.loopback_address === 'undefined'
+      ) {
+        inbound.tun.loopback_address = []
+        needSync = true
+      }
     })
   })
 

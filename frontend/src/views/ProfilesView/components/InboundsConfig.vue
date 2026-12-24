@@ -175,10 +175,7 @@ defineExpose({ handleAdd })
           <Switch v-model="inbound.tun.strict_route" />
         </div>
         <div class="form-item">
-          <div>
-            {{ t('kernel.inbounds.tun.dns_mode') }}
-            <span class="font-normal text-12">({{ t('kernel.inbounds.tun.dns_mode_tips') }})</span>
-          </div>
+          {{ t('kernel.inbounds.tun.dns_mode') }}
           <Select v-model="inbound.tun.dns_mode" :options="TunDnsModeOptions" />
         </div>
         <div class="form-item">
@@ -203,6 +200,10 @@ defineExpose({ handleAdd })
             v-model="inbound.tun.route_exclude_address"
             placeholder="192.168.0.0/16 fc00::/7"
           />
+        </div>
+        <div :class="{ 'items-start': inbound.tun.loopback_address.length }" class="form-item">
+          {{ t('kernel.inbounds.tun.loopback_address') }}
+          <InputList v-model="inbound.tun.loopback_address" placeholder="10.7.0.1" />
         </div>
       </div>
     </Card>
