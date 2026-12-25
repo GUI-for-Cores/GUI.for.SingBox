@@ -13,6 +13,7 @@ import {
   initWebsocket,
   destroyWebsocket,
   probeApiAvailability,
+  getApiEndpoint,
 } from '@/api/kernel'
 import { ProcessInfo, KillProcess, ExecBackground, ReadFile, RemoveFile } from '@/bridge'
 import {
@@ -565,6 +566,7 @@ export const useKernelApiStore = defineStore('kernelApi', () => {
     updateConfig,
     refreshProviderProxies,
     getProxyEndpoint,
+    getApiEndpoint,
 
     onLogs,
     onMemory,

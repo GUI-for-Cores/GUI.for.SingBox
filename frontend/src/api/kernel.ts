@@ -62,25 +62,28 @@ const resolveController = (controller: string, defaultPort: number) => {
   }
 }
 
-const setupCoreApi = (protocol: 'http' | 'ws') => {
+export const getApiEndpoint = (protocol: 'http' | 'ws' = 'http') => {
   const { currentProfile: profile } = useProfilesStore()
 
-  let base = `${protocol}://127.0.0.1:20123`
-  let bearer = ''
-
-  if (profile) {
-    const controller = profile.experimental.clash_api.external_controller || '127.0.0.1:20123'
-    const { host, port } = resolveController(controller, 20123)
-    base = `${protocol}://${formatProxyHost(host)}:${port}`
-    bearer = profile.experimental.clash_api.secret
+  const controller = profile?.experimental.clash_api.external_controller || '127.0.0.1:20123'
+  const { host, port } = resolveController(controller, 20123)
+  return {
+    host,
+    port,
+    baseUrl: `${protocol}://${formatProxyHost(host)}:${port}`,
+    secret: profile?.experimental.clash_api.secret || '',
   }
+}
+
+const setupCoreApi = (protocol: 'http' | 'ws') => {
+  const { baseUrl, secret } = getApiEndpoint(protocol)
 
   if (protocol === 'http') {
-    request.base = base
-    request.bearer = bearer
+    request.base = baseUrl
+    request.bearer = secret
   } else {
-    websocket.base = base
-    websocket.bearer = bearer
+    websocket.base = baseUrl
+    websocket.bearer = secret
   }
 }
 
