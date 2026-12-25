@@ -108,7 +108,7 @@ const toggleExpanded = (group: string) => {
         return (history[history.length - 1]?.delay || 0) === 0
       })
     ) {
-      handleGroupDelay(group)
+      handleGroupDelay(group, false)
     }
   }
 }
@@ -123,7 +123,7 @@ const isLoading = (group: string) => loadingSet.value.has(group)
 
 const isFiltered = (group: string) => filterKeywordsMap.value[group]
 
-const handleGroupDelay = async (group: string) => {
+const handleGroupDelay = async (group: string, showProgress = true) => {
   const _group = kernelApiStore.proxies[group]
   if (_group) {
     let index = 0
@@ -131,10 +131,13 @@ const handleGroupDelay = async (group: string) => {
     let failure = 0
     let cancelled = false
     const pendingRequests = new Set<string>()
+    let msg: ReturnType<typeof message.info> | undefined
 
     const delayTest = async (proxy: string) => {
       index += 1
-      update(`Testing... ${index} / ${_group.all.length}, success: ${success} failure: ${failure}`)
+      msg?.update(
+        `Testing... ${index} / ${_group.all.length}, success: ${success} failure: ${failure}`,
+      )
       const _proxy = kernelApiStore.proxies[proxy]
       const cancelId = sampleID()
       pendingRequests.add(cancelId)
@@ -155,7 +158,9 @@ const handleGroupDelay = async (group: string) => {
         }
       }
       pendingRequests.delete(cancelId)
-      update(`Testing... ${index} / ${_group.all.length}, success: ${success} failure: ${failure}`)
+      msg?.update(
+        `Testing... ${index} / ${_group.all.length}, success: ${success} failure: ${failure}`,
+      )
       loadingSet.value.delete(proxy)
     }
 
@@ -165,23 +170,23 @@ const handleGroupDelay = async (group: string) => {
       _group.all,
       delayTest,
     )
-    const {
-      update,
-      destroy,
-      success: msgSuccess,
-    } = message.info('Testing...', 99999, () => {
-      cancelled = true
-      controller.cancel()
-      pendingRequests.forEach((id) => HttpCancel(id))
-      message.warn('common.canceled')
-    })
+    if (showProgress) {
+      msg = message.info('Testing...', 99999, () => {
+        cancelled = true
+        controller.cancel()
+        pendingRequests.forEach((id) => HttpCancel(id))
+        message.warn('common.canceled')
+      })
+    }
     await run()
     loadingSet.value.delete(group)
-    msgSuccess(
-      `Completed. ${index} / ${_group.all.length}, success: ${success} failure: ${failure}`,
-    )
-    await sleep(3000)
-    destroy()
+    if (msg) {
+      msg.success(
+        `Completed. ${index} / ${_group.all.length}, success: ${success} failure: ${failure}`,
+      )
+      await sleep(3000)
+      msg.destroy()
+    }
   }
 }
 
