@@ -262,4 +262,4 @@ jobs:
           TAG: ${{ needs.Check-Release.outputs.tag }}
         run: |
           mapfile -t files < <(find release-assets -type f -name '*.zip' | sort)
-          gh release upload "$TAG" "${files[@]}" --clobber
+          gh release upload "$TAG" "${files[@]}" --clobber -R "${{ github.repository }}"
