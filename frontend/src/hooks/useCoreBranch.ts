@@ -10,7 +10,7 @@ import {
   Exec,
   MoveFile,
   RemoveFile,
-  AbsolutePath,
+  Chmod,
   BrowserOpenURL,
   MakeDir,
   FileExists,
@@ -153,7 +153,7 @@ export const useCoreBranch = (isAlpha = false) => {
       await RemoveFile(downloadCacheFile)
 
       if (!CoreFilePath.endsWith('.exe')) {
-        await ignoredError(Exec, 'chmod', ['+x', await AbsolutePath(CoreFilePath)])
+        await ignoredError(Chmod, CoreFilePath, 0o755)
         await PreserveCorePermissions(CoreBakFilePath, CoreFilePath)
       }
 
