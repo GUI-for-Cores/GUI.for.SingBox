@@ -5,6 +5,8 @@ on:
     tags:
       - "v*"
 
+  workflow_dispatch:
+
 permissions:
   contents: write
 
@@ -13,11 +15,71 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  Build-Frontend:
+  Check-Release:
     runs-on: ubuntu-latest
     if: github.repository == 'GUI-for-Cores/GUI.for.SingBox'
+    env:
+      APP_NAME: GUI.for.SingBox
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      windows_arches: ${{ steps.check.outputs.windows_arches }}
+      macos_arches: ${{ steps.check.outputs.macos_arches }}
+      linux_matrix: ${{ steps.check.outputs.linux_matrix }}
+      any_missing: ${{ steps.check.outputs.any_missing }}
+    steps:
+      - id: check
+        run: |
+          assets=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            release=$(gh api repos/${{ github.repository }}/releases/latest)
+            tag=$(jq -r .tag_name <<< "$release")
+            assets=$(jq -r '.assets[].name' <<< "$release")
+          else
+            tag="${{ github.ref_name }}"
+          fi
+
+          missing() {
+            [ "${{ github.event_name }}" != "workflow_dispatch" ] || ! grep -qxF "$APP_NAME-$1-$2.zip" <<< "$assets"
+          }
+
+          windows_arches=""
+          for arch in amd64 arm64 386; do
+            if missing windows $arch; then windows_arches="$windows_arches $arch"; fi
+          done
+          windows_arches=${windows_arches# }
+
+          macos_arches=""
+          for arch in amd64 arm64; do
+            if missing darwin $arch; then macos_arches="$macos_arches $arch"; fi
+          done
+          macos_arches=${macos_arches# }
+
+          linux_matrix="[]"
+          if missing linux amd64; then linux_matrix=$(jq -c '. + [{arch: "amd64", runner: "ubuntu-24.04"}]' <<< "$linux_matrix"); fi
+          if missing linux arm64; then linux_matrix=$(jq -c '. + [{arch: "arm64", runner: "ubuntu-26.04-arm"}]' <<< "$linux_matrix"); fi
+
+          any_missing=false
+          if [ -n "$windows_arches" ] || [ -n "$macos_arches" ] || [ "$linux_matrix" != "[]" ]; then any_missing=true; fi
+
+          {
+            echo "tag=$tag"
+            echo "windows_arches=$windows_arches"
+            echo "macos_arches=$macos_arches"
+            echo "linux_matrix=$linux_matrix"
+            echo "any_missing=$any_missing"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "tag=$tag windows=[$windows_arches] macos=[$macos_arches] linux=$linux_matrix"
+
+  Build-Frontend:
+    needs: Check-Release
+    runs-on: ubuntu-latest
+    if: needs.Check-Release.outputs.any_missing == 'true'
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.Check-Release.outputs.tag }}
       - uses: pnpm/action-setup@v6
         with:
           version: latest
@@ -36,12 +98,16 @@ jobs:
           path: frontend/dist
 
   Build-Windows:
-    needs: Build-Frontend
+    needs: [Check-Release, Build-Frontend]
     runs-on: windows-latest
+    if: needs.Check-Release.outputs.windows_arches != ''
     env:
       APP_NAME: GUI.for.SingBox
+      ARCHES: ${{ needs.Check-Release.outputs.windows_arches }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.Check-Release.outputs.tag }}
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -69,8 +135,7 @@ jobs:
             cd ../..
           }
 
-          $arches = @("amd64","arm64","386")
-          foreach ($arch in $arches) { Build-And-Pack $arch }
+          foreach ($arch in $env:ARCHES -split ' ') { Build-And-Pack $arch }
 
       - uses: actions/upload-artifact@v6
         with:
@@ -78,12 +143,16 @@ jobs:
           path: build/bin/*.zip
 
   Build-macOS:
-    needs: Build-Frontend
+    needs: [Check-Release, Build-Frontend]
     runs-on: macos-latest
+    if: needs.Check-Release.outputs.macos_arches != ''
     env:
       APP_NAME: GUI.for.SingBox
+      ARCHES: ${{ needs.Check-Release.outputs.macos_arches }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.Check-Release.outputs.tag }}
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -111,7 +180,7 @@ jobs:
             cd ../..
           }
 
-          for arch in amd64 arm64; do build_and_pack $arch; done
+          for arch in $ARCHES; do build_and_pack $arch; done
 
       - uses: actions/upload-artifact@v6
         with:
@@ -119,20 +188,19 @@ jobs:
           path: build/bin/*.zip
 
   Build-Linux:
-    needs: Build-Frontend
+    needs: [Check-Release, Build-Frontend]
+    if: needs.Check-Release.outputs.linux_matrix != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-26.04-arm
+        include: ${{ fromJSON(needs.Check-Release.outputs.linux_matrix) }}
     runs-on: ${{ matrix.runner }}
     env:
       APP_NAME: GUI.for.SingBox
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.Check-Release.outputs.tag }}
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -169,13 +237,15 @@ jobs:
           path: build/bin/*.zip
 
   Release:
-    needs: [Build-Windows, Build-macOS, Build-Linux]
+    needs: [Check-Release, Build-Frontend, Build-Windows, Build-macOS, Build-Linux]
+    if: always() && needs.Check-Release.result == 'success' && needs.Check-Release.outputs.any_missing == 'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
         with:
           path: release-assets
       - name: Create Release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
@@ -185,3 +255,11 @@ jobs:
           prerelease: ${{ contains(github.ref_name, 'dev') }}
           body: |
             Auto-generated release from GitHub Actions.
+      - name: Upload Missing Assets
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.Check-Release.outputs.tag }}
+        run: |
+          mapfile -t files < <(find release-assets -type f -name '*.zip' | sort)
+          gh release upload "$TAG" "${files[@]}" --clobber
