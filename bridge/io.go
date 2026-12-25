@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	sysruntime "runtime"
 	"strings"
 
 	"github.com/pkg/browser"
@@ -185,6 +186,22 @@ func (a *App) CopyFile(src string, dst string) FlagResult {
 		return FlagResult{false, err.Error()}
 	}
 	if err := dstFile.Close(); err != nil {
+		return FlagResult{false, err.Error()}
+	}
+
+	return FlagResult{true, "Success"}
+}
+
+func (a *App) Chmod(path string, mode int) FlagResult {
+	log.Printf("Chmod: %s %o", path, mode)
+
+	if sysruntime.GOOS == "windows" {
+		return FlagResult{true, "Success"}
+	}
+
+	fullPath := resolvePath(path)
+
+	if err := os.Chmod(fullPath, os.FileMode(mode)); err != nil {
 		return FlagResult{false, err.Error()}
 	}
 

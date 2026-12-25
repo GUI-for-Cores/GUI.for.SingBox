@@ -73,6 +73,18 @@ export const AbsolutePath = async (path: string) => {
   return data
 }
 
+export const Chmod = async (path: string, mode: number | string) => {
+  const _mode = typeof mode === 'string' ? parseInt(mode.replace(/^0o/i, ''), 8) : mode
+  if (!Number.isInteger(_mode) || _mode < 0) {
+    throw new Error(`Invalid mode: ${mode}`)
+  }
+  const { flag, data } = await Bridge.Chmod(path, _mode)
+  if (!flag) {
+    throw data
+  }
+  return data
+}
+
 export const MakeDir = async (path: string) => {
   const { flag, data } = await Bridge.MakeDir(path)
   if (!flag) {
