@@ -144,6 +144,45 @@ func (a *App) GetInterfaces() FlagResult {
 	return FlagResult{true, strings.Join(interfaceNames, "|")}
 }
 
+func (a *App) GetInterfaceAddresses() InterfaceAddressesResult {
+	log.Printf("GetInterfaceAddresses")
+
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return InterfaceAddressesResult{Flag: false, Error: err.Error()}
+	}
+
+	result := []InterfaceAddress{}
+
+	for _, inter := range interfaces {
+		if inter.Flags&net.FlagUp == 0 {
+			continue
+		}
+		addrs, err := inter.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			var ip net.IP
+			switch v := addr.(type) {
+			case *net.IPNet:
+				ip = v.IP
+			case *net.IPAddr:
+				ip = v.IP
+			default:
+				continue
+			}
+			family := "ipv6"
+			if ip.To4() != nil {
+				family = "ipv4"
+			}
+			result = append(result, InterfaceAddress{inter.Name, ip.String(), family, ip.IsLoopback()})
+		}
+	}
+
+	return InterfaceAddressesResult{Flag: true, Data: result}
+}
+
 func (a *App) ShowMainWindow() {
 	log.Printf("ShowMainWindow")
 	runtime.WindowShow(a.Ctx)

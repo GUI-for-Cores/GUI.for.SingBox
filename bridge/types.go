@@ -67,6 +67,19 @@ type FlagResult struct {
 	Data string `json:"data"`
 }
 
+type InterfaceAddress struct {
+	Name     string `json:"name"`
+	Address  string `json:"address"`
+	Family   string `json:"family"`
+	Internal bool   `json:"internal"`
+}
+
+type InterfaceAddressesResult struct {
+	Flag  bool               `json:"flag"`
+	Data  []InterfaceAddress `json:"data"`
+	Error string             `json:"error"`
+}
+
 type ServerOptions struct {
 	Cert          string
 	Key           string

@@ -78,6 +78,14 @@ export const GetInterfaces = async () => {
   return data.split('|')
 }
 
+export const GetInterfaceAddresses = async () => {
+  const { flag, data, error } = await Bridge.GetInterfaceAddresses()
+  if (!flag) {
+    throw error
+  }
+  return data
+}
+
 export const Notify = async (title: string, body: string) => {
   if (!(await IsNotificationAvailable())) {
     throw new Error('Notifications not available on this platform')

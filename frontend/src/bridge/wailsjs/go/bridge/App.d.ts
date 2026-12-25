@@ -22,6 +22,8 @@ export function FileSHA256(arg1:string):Promise<bridge.FlagResult>;
 
 export function GetEnv(arg1:string):Promise<any>;
 
+export function GetInterfaceAddresses():Promise<bridge.InterfaceAddressesResult>;
+
 export function GetInterfaces():Promise<bridge.FlagResult>;
 
 export function GetSystemProxy():Promise<bridge.FlagResult>;

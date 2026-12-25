@@ -42,6 +42,10 @@ export function GetEnv(arg1) {
   return window['go']['bridge']['App']['GetEnv'](arg1);
 }
 
+export function GetInterfaceAddresses() {
+  return window['go']['bridge']['App']['GetInterfaceAddresses']();
+}
+
 export function GetInterfaces() {
   return window['go']['bridge']['App']['GetInterfaces']();
 }
