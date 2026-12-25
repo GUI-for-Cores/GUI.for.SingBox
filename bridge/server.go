@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/base64"
@@ -191,7 +192,7 @@ func handleHttpRequest(a *App, serverID string) http.HandlerFunc {
 				serveFileResponse(w, r, res)
 				return
 			case "Proxy":
-				proxyResponse(w, r, res)
+				proxyResponse(w, r, body, res)
 				return
 			}
 			for k, v := range res.Headers {
@@ -266,20 +267,24 @@ func serveFileResponse(w http.ResponseWriter, r *http.Request, res ResponseData)
 	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
 }
 
-func proxyResponse(w http.ResponseWriter, r *http.Request, res ResponseData) {
+func proxyResponse(w http.ResponseWriter, r *http.Request, body []byte, res ResponseData) {
 	client, _, _ := withRequestOptionsClient(res.Options)
 	client.Timeout = 0
 
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, r.Method, res.Body, nil)
+	req, err := http.NewRequestWithContext(ctx, r.Method, res.Body, bytes.NewReader(body))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
 
-	for _, key := range []string{"Range", "If-Range", "If-None-Match", "If-Modified-Since", "Accept", "Accept-Language"} {
+	for _, key := range []string{
+		"Content-Type", "Content-Encoding",
+		"Range", "If-Range", "If-None-Match", "If-Modified-Since",
+		"Accept", "Accept-Language",
+	} {
 		if values, ok := r.Header[key]; ok {
 			req.Header[key] = values
 		}
