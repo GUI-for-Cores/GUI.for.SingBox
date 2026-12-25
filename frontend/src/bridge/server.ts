@@ -1,6 +1,7 @@
 import * as Bridge from '@wails/go/bridge/App'
 import { EventsOn, EventsEmit, EventsOff } from '@wails/runtime/runtime'
 
+import { base64Decode } from '@/utils'
 import { GetRequestProxy } from '@/utils/helper'
 
 interface Request {
@@ -9,6 +10,7 @@ interface Request {
   url: string
   headers: Record<string, string>
   body: string
+  readonly text: string
 }
 
 interface Response {
@@ -87,6 +89,9 @@ export const StartServer = async (
           url,
           headers: Object.entries(headers).reduce((p, c: any) => ({ ...p, [c[0]]: c[1][0] }), {}),
           body,
+          get text() {
+            return body ? base64Decode(body) : ''
+          },
         },
         {
           end: (status, headers, body, options = { mode: 'Text' }) => {
