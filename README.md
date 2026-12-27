@@ -12,26 +12,13 @@ Take a look at the live version here: 👉 <a href="https://gui-for-cores.github
 
 ## Build
 
-1、Build Environment
+Use Go as specified in `go.mod`, Node.js and pnpm. On Windows install WebView2. On Linux install GTK 3 and WebKitGTK 4.1 development packages. On macOS use Xcode command line tools.
 
-- Node.js [link](https://nodejs.org/en)
+Run these commands in the project root.
 
-- pnpm ：`npm i -g pnpm`
-
-- Go [link](https://go.dev/)
-
-- Wails [link](https://wails.io/) ：`go install github.com/wailsapp/wails/v2/cmd/wails@latest`
-
-2、Pull and Build
-
-```bash
-git clone https://github.com/GUI-for-Cores/GUI.for.SingBox.git
-
-cd GUI.for.SingBox/frontend
-
-pnpm install --frozen-lockfile && pnpm build
-
-cd ..
-
-wails build
+```sh
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+wails3 build
 ```
+
+The build installs the locked frontend dependencies, checks TypeScript and writes the application to `build/bin`. Run `wails3 dev` for Vite hot reload. See [build and compatibility notes](build/README.md) for testing and release details.

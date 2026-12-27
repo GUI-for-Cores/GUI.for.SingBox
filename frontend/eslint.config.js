@@ -1,8 +1,8 @@
-import skipFormatting from 'eslint-config-prettier/flat'
 import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
-import { globalIgnores } from 'eslint/config'
+import skipFormatting from 'eslint-config-prettier/flat'
 import pluginOxlint from 'eslint-plugin-oxlint'
 import pluginVue from 'eslint-plugin-vue'
+import { globalIgnores } from 'eslint/config'
 
 export default defineConfigWithVueTs(
   {
@@ -10,7 +10,7 @@ export default defineConfigWithVueTs(
     files: ['**/*.{ts,vue}'],
   },
 
-  globalIgnores(['**/dist/**', '**/wailsjs/**']),
+  globalIgnores(['**/dist/**', 'bindings/**']),
 
   ...pluginVue.configs['flat/recommended'],
   vueTsConfigs.recommended,

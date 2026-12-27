@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["bindings/**"],
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "vue"],
   "env": {
     "browser": true

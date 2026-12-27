@@ -11,7 +11,7 @@ import {
   WebviewGpuPolicy,
   WindowStartState,
 } from '@/enums/app'
-import { APP_TITLE } from '@/utils'
+import { APP_TITLE, PROJECT_URL } from '@/utils'
 
 export const LocalesFilePath = 'data/locales'
 
@@ -145,12 +145,7 @@ export const DefaultPluginHubSources = () => [
   {
     enable: true,
     name: APP_TITLE,
-    url: `https://api.github.com/repos/GUI-for-Cores/Plugin-Hub/contents/plugins/${
-      {
-        'GUI.for.Clash': 'gfc',
-        'GUI.for.SingBox': 'gfs',
-      }[APP_TITLE]
-    }.json?ref=main`,
+    url: `https://api.github.com/repos/GUI-for-Cores/Plugin-Hub/contents/plugins/${PROJECT_URL.endsWith('/GUI.for.SingBox') ? 'gfs' : 'gfc'}.json?ref=main`,
   },
 ]
 

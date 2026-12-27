@@ -1,0 +1,114 @@
+version: '3'
+
+vars:
+  APP:
+    sh: |
+      # Read the single-line productName with Task's built-in shell, before pnpm install.
+      pattern="^\s+productName:\s+(\"[^\"]*\"|'[^']*'|[^'\"#\s].*?)(\s+#.*)?\s*$"
+      while IFS= read -r line || [ -n "$line" ]; do
+        [[ $line =~ ^[[:alpha:]] ]] && section=${line%%:*}
+        [[ $section == info && $line =~ $pattern ]] || continue
+        name=${BASH_REMATCH[1]}
+        case "$name" in \"*\"|\'*\') name=${name:1:-1} ;; esac
+        case "$name" in ''|.|..|*/*|*\\*|[[:space:]]*|*[[:space:]]) break ;; esac
+        printf '%s' "$name"
+        exit 0
+      done < build/config.yml
+      echo "Invalid or missing info.productName in build/config.yml" >&2
+      exit 1
+  MACOS_MIN: "13.0"
+
+tasks:
+  build:
+    cmds:
+      - task: frontend
+      - task: '{{.GOOS | default OS}}:assets'
+      - task: compile
+      - task: bundle
+
+  dev:build:
+    cmds:
+      - task: dev:frontend:prepare
+      - task: '{{.GOOS | default OS}}:assets'
+      - task: compile
+        vars: { DEV: 'true' }
+      - task: bundle
+
+  dev:frontend:prepare:
+    dir: frontend
+    cmds:
+      - |
+        if [ ! -f dist/favicon.ico ]; then
+          pnpm install --frozen-lockfile
+          pnpm build-only
+        else
+          pnpm bindings
+        fi
+
+  frontend:
+    dir: frontend
+    status:
+      - 'test "{{.SKIP_FRONTEND}}" = "true" && test -f dist/index.html'
+    cmds:
+      - pnpm install --frozen-lockfile
+      - pnpm build
+
+  metadata:
+    cmds:
+      - wails3 update build-assets -config build/config.yml -dir build/bin/metadata -only {{.PLATFORM | default OS}} -name {{.APP | q}} -binaryname {{.APP | q}}
+
+  windows:assets:
+    cmds:
+      - task: metadata
+        vars: { PLATFORM: windows }
+      - wails3 generate syso -arch {{.ARCH | default ARCH}} -icon build/windows/icon.ico -manifest build/bin/metadata/windows/wails.exe.manifest -info build/bin/metadata/windows/info.json -out wails_windows_{{.ARCH | default ARCH}}.syso
+
+  linux:assets:
+    cmds: []
+
+  darwin:assets:
+    cmds:
+      - task: metadata
+        vars: { PLATFORM: darwin }
+      - wails3 generate icons -input build/appicon.png -macfilename build/bin/metadata/darwin/icons.icns -windowsfilename ""
+
+  compile:
+    vars:
+      TARGET: '{{.GOOS | default OS}}'
+      CPU: '{{.ARCH | default ARCH}}'
+      BIN: 'build/bin/{{.APP}}{{if eq .TARGET "windows"}}.exe{{end}}'
+      TAGS: 'devtools{{if ne .DEV "true"}},production{{end}}{{if eq .TARGET "linux"}},gtk3{{end}}{{if .EXTRA_TAGS}},{{.EXTRA_TAGS}}{{end}}'
+    env:
+      GOOS: '{{.TARGET}}'
+      GOARCH: '{{.CPU}}'
+      CGO_ENABLED: '{{if eq .TARGET "windows"}}0{{else}}1{{end}}'
+      CGO_CFLAGS: &macFlags '{{if eq .TARGET "darwin"}}-arch {{if eq .CPU "amd64"}}x86_64{{else}}arm64{{end}} -mmacosx-version-min={{.MACOS_MIN}}{{end}}'
+      CGO_LDFLAGS: *macFlags
+    cmds:
+      - go build -tags "{{.TAGS}}" {{if ne .DEV "true"}}-trimpath -ldflags="-s -w{{if eq .TARGET "windows"}} -H windowsgui{{end}}"{{end}} -o {{.BIN | q}} .
+
+  bundle:
+    platforms: [darwin]
+    vars:
+      BUNDLE: 'build/bin/{{.APP}}.app'
+      CONTENTS: '{{.BUNDLE}}/Contents'
+    cmds:
+      - rm -rf {{.BUNDLE | q}}
+      - mkdir -p {{.CONTENTS | q}}/MacOS {{.CONTENTS | q}}/Resources
+      - cp build/bin/{{.APP | q}} {{.CONTENTS | q}}/MacOS/{{.APP | q}}
+      - cp build/bin/metadata/darwin/Info.plist {{.CONTENTS | q}}/
+      - plutil -replace LSMinimumSystemVersion -string "{{.MACOS_MIN}}" {{.CONTENTS | q}}/Info.plist
+      - plutil -replace LSUIElement -bool true {{.CONTENTS | q}}/Info.plist
+      - plutil -lint {{.CONTENTS | q}}/Info.plist
+      - cp build/bin/metadata/darwin/icons.icns {{.CONTENTS | q}}/Resources/
+      - codesign --force --deep --sign - {{.BUNDLE | q}}
+      - codesign --verify --deep --strict {{.BUNDLE | q}}
+
+  common:dev:frontend:
+    dir: frontend
+    cmds:
+      - pnpm exec vite --host --port {{.WAILS_VITE_PORT | default 9245}} --strictPort
+
+  run:
+    cmds:
+      - './build/bin/{{.APP | q}}{{if eq OS "darwin"}}.app/Contents/MacOS/{{.APP | q}}{{else if eq OS "windows"}}.exe{{end}}'

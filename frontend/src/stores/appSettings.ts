@@ -6,7 +6,6 @@ import {
   GetSystemProxyBypass,
   ReadFile,
   WriteFile,
-  WindowSetSystemDefaultTheme,
   WindowIsMaximised,
   WindowIsMinimised,
   WindowGetSize,
@@ -257,7 +256,6 @@ export const useAppSettingsStore = defineStore('app-settings', () => {
     } else {
       document.body.setAttribute('theme-mode', theme)
     }
-    WindowSetSystemDefaultTheme()
   }
   watch(themeMode, setAppTheme, { immediate: true })
 

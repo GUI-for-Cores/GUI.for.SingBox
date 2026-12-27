@@ -1,0 +1,26 @@
+version: '3'
+info:
+  companyName: GUI.for.Cores
+  productName: GUI.for.SingBox
+  productIdentifier: io.github.gui-for-singbox
+  version: "2.0.0-dev" # Numeric desktop version. The desktop app adds the v prefix.
+  description: GUI.for.SingBox
+  copyright: "© 2027 GUI.for.Cores"
+  comments: https://github.com/GUI-for-Cores
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 1000
+  ignore:
+    dir: [.git, node_modules, frontend, bin, .task]
+    file: ['*_test.go']
+    watched_extension: ['*.go']
+    git_ignore: true
+  executes:
+    - cmd: wails3 task dev:build
+      type: blocking
+    - cmd: wails3 task common:dev:frontend
+      type: background
+    - cmd: wails3 task run
+      type: primary
+      exit_policy: shutdown

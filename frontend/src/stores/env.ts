@@ -28,14 +28,7 @@ export const useEnvStore = defineStore('env', () => {
   const systemDNSSet = ref(false)
 
   const setupEnv = async () => {
-    const _env = await GetEnv()
-    let appPath = `${_env.basePath}/${_env.appName}`
-    if (_env.os === OS.Windows) {
-      appPath = appPath.replaceAll('/', '\\')
-    } else if (_env.os === OS.Darwin) {
-      appPath = appPath.replace(`/Contents/MacOS/${_env.appName}`, '')
-    }
-    env.value = { ..._env, appPath }
+    env.value = await GetEnv()
   }
 
   const updateSystemProxyStatus = async () => {

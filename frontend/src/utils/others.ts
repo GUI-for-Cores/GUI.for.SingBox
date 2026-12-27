@@ -526,7 +526,7 @@ export const buildSmartRegExp = (pattern: string, flags = '') => {
 
 /**
  * Default policy for rendering untrusted HTML (subscriptions, remote changelogs, plugins).
- * The webview can call window.go bindings, so anything that can run script, submit data
+ * The webview can call Wails bindings, so anything that can run script, submit data
  * or change the document base must be removed.
  */
 export const HTML_SANITIZE_CONFIG: Config = {

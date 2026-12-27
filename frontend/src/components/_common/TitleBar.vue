@@ -104,7 +104,7 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
     <div
       v-if="!isDarwin"
       class="ml-auto flex items-center gap-4"
-      style="--wails-draggable: disabled"
+      style="--wails-draggable: no-drag"
     >
       <Button
         :aria-label="isPinned ? $t('titlebar.unpin') : $t('titlebar.pin')"

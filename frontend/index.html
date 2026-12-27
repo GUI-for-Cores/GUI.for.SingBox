@@ -8,10 +8,10 @@
   </head>
   <body>
     <div id="ipc-error" style="display: none" class="px-32 leading-relaxed">
-      <h1>WebView2 Runtime Error</h1>
+      <h1>Desktop WebView Runtime Error</h1>
       <p>
-        Your system's WebView2 Runtime version is not compatible with this software.<br />
-        Please follow the steps below to fix the issue:
+        This interface requires the desktop application runtime (WebView IPC is unavailable).<br />
+        On Windows, if the system WebView2 Runtime is missing or incompatible, follow these steps:
       </p>
       <ol>
         <li>
@@ -29,7 +29,8 @@
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
     <script>
-      if (!window.WailsInvoke) {
+      const ipc = window.chrome?.webview || window.webkit?.messageHandlers?.external
+      if (typeof ipc?.postMessage !== 'function') {
         document.getElementById('ipc-error').style.display = 'block'
         document.getElementById('app').style.display = 'none'
       }

@@ -1,35 +1,52 @@
-# Build Directory
+# Wails v3 build
 
-The build directory is used to house all the build files and assets for your application. 
+Run commands from the repository root. Install the CLI version pinned in `go.mod` with `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`.
 
-The structure is:
+- `wails3 build` installs the dependencies with pnpm, generates TypeScript bindings, type-checks Vue, builds the frontend and compiles the desktop app.
+- `wails3 dev` uses `build/config.yml` to run Vite and restart Go after backend changes. The default Vite port is 9245.
+- `wails3 build SKIP_FRONTEND=true` reuses an existing `frontend/dist` directory. Release jobs download this directory from the frontend build.
+- Run `go test ./...` and `go vet ./...` after building the frontend. Go embeds the contents of `frontend/dist`.
 
-* bin - Output directory
-* darwin - macOS specific files
-* windows - Windows specific files
+The packaged app includes DevTools. With the main window focused, press Ctrl+Shift+F12 on Windows or Linux. On macOS 13.3 or later enable developer features in Safari and select the app’s web view from the Develop menu. The default build uses public WebKit APIs.
 
-## Mac
+## Go entry point and services
 
-The `darwin` directory holds files specific to Mac builds.
-These may be customised and used as part of the build. To return these files to the default state, simply delete them
-and
-build with `wails build`.
+`main.go` embeds the frontend and icons, then calls `desktop.Run`. The `internal/desktop` package reads startup arguments and profile settings, creates the Wails application and main window, and calls `app.Run()`. The `desktop_service.go` file implements the desktop service. Before the event loop starts, `register_services.go` connects dependencies and registers all nine services with Wails. The `internal/assets` and `internal/platform` packages provide asset handling and OS-specific helpers.
 
-The directory contains the following files:
+| Service under `internal/` | Responsibility |
+| --- | --- |
+| `desktop.Service` | Environment, application lifecycle, main window and launch events |
+| `notifications.Service` | Optional native notifications and authorization |
+| `files.Service` | Profile paths, files, archives and opening files or URLs |
+| `network.Client` | HTTP, transfers, SSE, sockets and network interfaces |
+| `process.Runner` | Commands, process information and output events |
+| `server.Registry` | Local HTTP servers, static files, uploads and proxy responses |
+| `geoip.Registry` | Shared GeoIP readers and lookups |
+| `systemproxy.Service` | Platform proxy and DNS settings |
+| `tray.Service` | Tray icons, tooltips and menus |
 
-- `Info.plist` - the main plist file used for Mac builds. It is used when building using `wails build`.
-- `Info.dev.plist` - same as the main plist file but used when building using `wails dev`.
+Wails invokes `ServiceShutdown` in reverse registration order. The servers stop before the shared HTTP client releases its idle connections. Foreground commands, HTTP requests and sockets use the context injected by Wails. Call `.cancel()` on their frontend promises to stop them. Background commands have an independent lifetime. Server listeners use the application context supplied to `ServiceStartup` because they outlive the call that started them. A handler replies through `server.Registry.Respond` with a typed response and its request ID.
 
-## Windows
+## Frontend bindings
 
-The `windows` directory contains the manifest and rc files used when building with `wails build`.
-These may be customised for your application. To return these files to the default state, simply delete them and
-build with `wails build`.
+The `frontend` scripts `pnpm dev`, `pnpm build` and `pnpm build-only` run `pnpm bindings` first. Wails generates TypeScript modules and interfaces in `frontend/bindings`. This directory is ignored by Git. To refresh the editor after a Go signature change, run `pnpm bindings` in `frontend`. The generation step uses the purego build tag to scan services without native GUI headers. Desktop builds keep their platform-specific flags.
 
-- `icon.ico` - The icon used for the application. This is used when building using `wails build`. If you wish to
-  use a different icon, simply replace this file with your own. If it is missing, a new `icon.ico` file
-  will be created using the `appicon.png` file in the build directory.
-- `installer/*` - The files used to create the Windows installer. These are used when building using `wails build`.
-- `info.json` - Application details used for Windows builds. The data here will be used by the Windows installer,
-  as well as the application itself (right click the exe -> properties -> details)
-- `wails.exe.manifest` - The main application manifest file.
+- Keep `@wailsio/runtime`, the CLI and the Go module at the same version.
+- Import generated services through `@bindings/` in `frontend/src/bridge`. Only exported Go service methods are bound. Keep helper methods private.
+- Vue and plugins use the public functions exported by `frontend/src/bridge/index.ts`. The `services/` modules adapt the generated Go bindings. The `runtime/` modules wrap Wails events, window helpers, clipboard and browser helpers. Shared conversions for plugin return values and errors live in `compat.ts`. Wails generates the fixed event names and payloads from registrations in `internal/desktop/events.go`.
+
+Rolling releases include the complete `frontend/dist` directory. Vite bundles the runtime and bindings into the frontend.
+
+## Platform output
+
+- Windows builds include the ICO, manifest and version resources generated by Wails alongside the icon from `build/windows`. The executable is `build/bin/GUI.for.SingBox.exe`. Set `GOARCH=arm64` or `GOARCH=386` on the build command to target those architectures.
+- Linux builds use the `gtk3` tag with GTK 3 and WebKitGTK 4.1. On Ubuntu install `libgtk-3-dev` and `libwebkit2gtk-4.1-dev`. The output is `build/bin/GUI.for.SingBox`.
+- macOS builds target macOS 13 or later and require Xcode command line tools. The build generates the app icon, assembles `build/bin/GUI.for.SingBox.app` with a generated `Info.plist`, and applies an ad hoc signature. Wails uses the accessory activation policy.
+
+## Product metadata
+
+Set `info.productName` in `build/config.yml` to name the app, data directory, executable, macOS bundle and release archives. Vite uses the same name for the page title and frontend.
+
+Set `info.version` in `build/config.yml` without the `v` prefix. Go and Vite both read this value and add the prefix. For example, `2.0.0-dev` becomes `v2.0.0-dev`. Restart the development server after changing either value.
+
+On each Windows or macOS build, `wails3 update build-assets` generates platform files in `build/bin/metadata`. The macOS bundle step sets the minimum system version and `LSUIElement` before signing. To preview the generated files, run `wails3 task metadata PLATFORM=windows` or `wails3 task metadata PLATFORM=darwin`.

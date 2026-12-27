@@ -7,12 +7,12 @@
   "trailingComma": "all",
   "sortImports": {
     "ignoreCase": true,
-    "internalPattern": ["@/", "@wails/"],
+    "internalPattern": ["@/", "@bindings/"],
     "sortSideEffects": false,
     "groups": [
       ["builtin", "external", "type-builtin", "external-types", "subpath", "type-subpath"],
       { "newlinesBetween": true },
-      ["wails-internal", "wails-type", "bridge-internal", "bridge-type"],
+      ["bindings-internal", "bindings-type", "bridge-internal", "bridge-type"],
       { "newlinesBetween": true },
       "app-internal",
       { "newlinesBetween": true },
@@ -25,15 +25,15 @@
     ],
     "customGroups": [
       {
-        "groupName": "wails-internal",
+        "groupName": "bindings-internal",
         "selector": "internal",
-        "elementNamePattern": ["@wails/**"],
+        "elementNamePattern": ["@bindings/**"],
         "modifiers": ["value"]
       },
       {
-        "groupName": "wails-type",
+        "groupName": "bindings-type",
         "selector": "internal",
-        "elementNamePattern": ["@wails/**"],
+        "elementNamePattern": ["@bindings/**"],
         "modifiers": ["type"]
       },
       {
@@ -78,5 +78,5 @@
       }
     ]
   },
-  "ignorePatterns": ["src/bridge/wailsjs/**"]
+  "ignorePatterns": ["bindings/**"]
 }

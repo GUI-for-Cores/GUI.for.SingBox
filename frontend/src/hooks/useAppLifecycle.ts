@@ -6,7 +6,7 @@ import { exitApp, message, modal, sampleID } from '@/utils'
 
 import CommandView from '@/components/_common/CommandView.vue'
 
-export const handleLaunchApp = async (args: string[]) => {
+export const handleLaunchApp = async (args: string[] = []) => {
   const arg = args.find((a) => a.includes('://'))
   if (!arg) return
 
@@ -40,7 +40,15 @@ export const useAppLifecycle = () => {
   const appSettings = Stores.useAppSettingsStore()
   let commandModal: ReturnType<typeof modal> | undefined
 
-  const offLaunchApp = EventsOn('onLaunchApp', handleLaunchApp)
+  // A burst of deep links must not write multiple snapshots of subscribes.yaml concurrently.
+  let launches = Promise.resolve()
+  const offLaunchApp = EventsOn('onLaunchApp', (args: string[]) => {
+    launches = launches
+      .then(() => handleLaunchApp(args))
+      .catch((error) => {
+        message.error(error)
+      })
+  })
 
   const offBeforeExitApp = EventsOn('onBeforeExitApp', async () => {
     if (appSettings.app.exitOnClose) {

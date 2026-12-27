@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-import { IsStartup } from '@/bridge'
+import { EventsEmit, IsStartup } from '@/bridge'
 import * as Stores from '@/stores'
 import { message, sleep } from '@/utils'
 
@@ -39,12 +39,16 @@ export const useAppBootstrap = () => {
       scheduledTasksStore.setupScheduledTasks(),
     ])
 
-    await handleLaunchApp(envStore.env.launchArgs).catch(showError)
+    const startup = await IsStartup()
+    if (startup) await handleLaunchApp(envStore.env.launchArgs).catch(showError)
+
+    // Queued launches may write subscriptions. Finish loading them and the initial URL first.
+    await EventsEmit('desktop:launch-ready')
 
     const startTime = performance.now()
     percent.value = 20
 
-    if (await IsStartup()) {
+    if (startup) {
       await pluginsStore.onStartupTrigger().catch(showError)
     }
 

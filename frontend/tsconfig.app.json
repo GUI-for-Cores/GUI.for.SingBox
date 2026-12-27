@@ -11,7 +11,7 @@
 
     "paths": {
       "@/*": ["./src/*"],
-      "@wails/*": ["./src/bridge/wailsjs/*"]
+      "@bindings/*": ["./bindings/*"]
     },
 
     // `tsc --build` produces a .tsbuildinfo file for incremental type-checking.

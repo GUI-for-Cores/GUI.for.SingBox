@@ -311,7 +311,7 @@ defineExpose({ handleCancel })
           aria-modal="true"
           class="gui-modal-modal transition duration-200 flex flex-col rounded-8 shadow"
           role="dialog"
-          style="--wails-draggable: false"
+          style="--wails-draggable: no-drag"
         >
           <div
             v-if="title || slots.title || slots.toolbar"
@@ -322,7 +322,7 @@ defineExpose({ handleCancel })
             <slot name="title">
               <div v-if="title" :id="titleId" class="font-bold">{{ $t(title) }}</div>
             </slot>
-            <div class="ml-auto" style="--wails-draggable: false">
+            <div class="ml-auto" style="--wails-draggable: no-drag">
               <slot name="toolbar"></slot>
               <Button
                 v-if="tabEligible"

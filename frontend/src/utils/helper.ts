@@ -354,7 +354,7 @@ export const reloadApp = async () => {
     await pluginsStore.onReloadTrigger()
     if (!timedout) {
       clearTimeout(timeoutId)
-      WindowReloadApp()
+      await WindowReloadApp()
     }
   } catch (err: any) {
     clearTimeout(timeoutId)
@@ -368,6 +368,7 @@ export const reloadApp = async () => {
 export const exitApp = async () => {
   const { t } = i18n.global
   const appStore = useAppStore()
+  if (appStore.isAppExiting) return
   const envStore = useEnvStore()
   const pluginsStore = usePluginsStore()
   const appSettings = useAppSettingsStore()
